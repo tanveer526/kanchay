@@ -120,6 +120,7 @@ border:1px solid rgba(217,164,65,.6);font:600 15px var(--sans);text-align:center
   <div class="tokrow"><i class="gem"></i><span id="shopTok">0</span></div>
   <div class="scroll" id="shopList"></div>
   <div class="stack"><button class="btn" id="bAdTok" style="display:none">Watch an ad for tokens</button><button class="btn ghost" id="bShopBack">Back</button></div>
+  <p class="sub" id="adStat"></p>
 </div>
 
 <div class="panel" id="pPause">
@@ -142,6 +143,7 @@ border:1px solid rgba(217,164,65,.6);font:600 15px var(--sans);text-align:center
   <h2>The hole got them</h2>
   <div class="big" id="loseS">0</div>
   <p class="sub" id="loseB"></p>
+  <p class="sub" id="adStat2"></p>
   <div class="stack">
     <button class="btn" id="bAd" style="display:none">Watch an ad to continue</button>
     <button class="btn" id="bRetry">Try again</button>
@@ -288,7 +290,7 @@ function resize(){var dpr=Math.min(window.devicePixelRatio||1,2);vw=window.inner
   canvas.width=Math.round(vw*dpr);canvas.height=Math.round(vh*dpr);aspect=vw/vh;gl.viewport(0,0,canvas.width,canvas.height);if(path)fitCamera()}
 
 /* ---------- state ---------- */
-var state='menu',level=1,score=0,chain=[],shot=null,parts=[],cur=0,nxt=1,aim=-Math.PI/2,showAim=false,cd=0,combo=0,intro=false,total=1,endT=0,time=0,continued=false,hinted=false,muted=false,adReady=false,slowT=0,ammoCount=0,adPurpose='continue',shopReturn='pMenu';
+var state='menu',level=1,score=0,chain=[],shot=null,parts=[],cur=0,nxt=1,aim=-Math.PI/2,showAim=false,cd=0,combo=0,intro=false,total=1,endT=0,time=0,continued=false,hinted=false,muted=false,adReady=false,slowT=0,ammoCount=0,adPurpose='continue',shopReturn='pMenu',adMsg='';
 var best=(function(){var d={score:0,level:1,tokens:40,owned:['brass'],equipped:'brass',pw:{slow:0,back:0},daily:{date:'',streak:0},ads:{date:'',n:0}};
   try{var o=JSON.parse(localStorage.getItem('kanchay.v2')||localStorage.getItem('kanchay.v1')||'null');if(o)for(var k in o)d[k]=o[k]}catch(e){}
   d.pw=d.pw||{slow:0,back:0};d.daily=d.daily||{date:'',streak:0};d.ads=d.ads||{date:'',n:0};if(!d.owned||!d.owned.length)d.owned=['brass'];return d})();
@@ -380,6 +382,7 @@ function adsLeft(){var t=today();if(best.ads.date!==t){best.ads={date:t,n:0}}ret
 function dailyInfo(){var t=today();if(best.daily.date===t)return null;
   var streak=best.daily.date===today(Date.now()-864e5)?best.daily.streak+1:1;return{streak:streak,amount:DAILY[(streak-1)%7]}}
 function renderMenuExtras(){var d=dailyInfo(),b=$('bDaily');b.style.display=d?'':'none';if(d)b.textContent='Daily reward +'+d.amount;}
+function adStatus(){if(!Native)return'';if(adReady)return'Ads: ready';return adMsg?('Ads: '+adMsg):'Ads: loading...'}
 function renderShop(){$('shopTok').textContent=best.tokens.toLocaleString();var h='<h3>Launchers</h3>';
   SHOOTERS.forEach(function(sh){var owned=best.owned.indexOf(sh.id)>=0,eq=best.equipped===sh.id;
     h+='<div class="card"><i class="sw" style="background:'+css(sh.col)+'"></i><div class="ci"><b>'+sh.name+'</b><span>'+sh.perk+'</span></div>'+
@@ -388,7 +391,7 @@ function renderShop(){$('shopTok').textContent=best.tokens.toLocaleString();var 
   POWERS.forEach(function(p){h+='<div class="card"><div class="ci"><b>'+p.name+' (you have '+best.pw[p.id]+')</b><span>'+p.desc+'</span></div>'+
     '<button class="mini" data-a="pw" data-id="'+p.id+'"><i class="gem"></i>'+p.price+'</button></div>'});
   $('shopList').innerHTML=h;
-  var left=adsLeft(),show=!!(Native&&adReady&&left>0);$('bAdTok').style.display=show?'':'none';$('bAdTok').textContent='Watch an ad for +'+AD_TOKENS+' tokens ('+left+' left today)'}
+  var left=adsLeft(),show=!!(Native&&adReady&&left>0);$('bAdTok').style.display=show?'':'none';$('bAdTok').textContent='Watch an ad for +'+AD_TOKENS+' tokens ('+left+' left today)';$('adStat').textContent=adStatus()}
 function openShop(from){shopReturn=from;renderShop();show('pShop')}
 function begin(L,keepScore){if(!keepScore)score=0;state='play';show(null);$('hud').classList.add('on');$('prog').classList.add('on');$('pw').classList.add('on');earn(0);
   startLevel(L);if(!hinted){hint(true);setTimeout(function(){hint(false)},4500)}}
@@ -402,7 +405,7 @@ function win(){state='win';sfx('win');var bonus=100*level,tk=15+3*level;score+=b
 function lose(){state='ending';endT=0;sfx('lose')}
 function showLose(){state='lose';if(score>best.score)best.score=score;save();
   $('loseS').textContent=score.toLocaleString();$('loseB').textContent='Level '+level;
-  $('bAd').style.display=(Native&&adReady&&!continued)?'':'none';show('pLose')}
+  $('bAd').style.display=(Native&&adReady&&!continued)?'':'none';$('adStat2').textContent=(Native&&!adReady&&!continued)?adStatus():'';show('pLose')}
 function doContinue(){if(state!=='lose')return;continued=true;chain.splice(0,Math.min(14,chain.length));
   chain.forEach(function(b){b.join=false});state='play';show(null);updateHud()}
 function pause(){if(state!=='play')return;state='paused';show('pPause')}
@@ -525,7 +528,8 @@ $('shopList').addEventListener('click',function(e){var b=e.target.closest('butto
 $('bSound').onclick=function(){muted=!muted;$('bSound').style.opacity=muted?0.45:1};
 document.addEventListener('visibilitychange',function(){if(document.hidden)pause()});
 window.addEventListener('resize',resize);
-window.KanchayAds={onEvent:function(t){
+window.KanchayAds={onEvent:function(t,m){if(m)adMsg=m;if(t==='ready')adMsg='';
+  if(t==='note'||t==='loadFailed'||t==='showFailed'||t==='ready'){if($('pShop').classList.contains('on'))renderShop();$('adStat2').textContent=(state==='lose'&&!adReady)?adStatus():''}
   if(t==='rewarded'){if(adPurpose==='tokens'){adsLeft();best.ads.n++;earn(AD_TOKENS);toast('+'+AD_TOKENS+' tokens');if($('pShop').classList.contains('on'))renderShop()}else doContinue()}
   else if(t==='ready'){adReady=true;if($('pShop').classList.contains('on'))renderShop()}
   else if(t==='loadFailed'||t==='dismissed'||t==='showFailed'){adReady=false;if(state==='lose')$('bAd').style.display='none'}
