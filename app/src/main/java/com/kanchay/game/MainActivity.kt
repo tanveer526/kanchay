@@ -49,7 +49,7 @@ class MainActivity : ComponentActivity() {
         webView.isVerticalScrollBarEnabled = false
         webView.isHorizontalScrollBarEnabled = false
 
-        ads = AdsManager(this) { type -> dispatch(type) }
+        ads = AdsManager(this) { type, msg -> dispatch(type, msg) }
         webView.addJavascriptInterface(GameBridge(this), "KanchayApp")
         webView.webViewClient = object : WebViewClient() {
             // The game is fully offline: never navigate away from the bundled page.
@@ -75,8 +75,9 @@ class MainActivity : ComponentActivity() {
         })
     }
 
-    private fun dispatch(type: String) {
-        val js = "window.KanchayAds&&window.KanchayAds.onEvent('$type')"
+    private fun dispatch(type: String, message: String) {
+        val js = "window.KanchayAds&&window.KanchayAds.onEvent(" +
+            org.json.JSONObject.quote(type) + "," + org.json.JSONObject.quote(message) + ")"
         runOnUiThread { webView.evaluateJavascript(js, null) }
     }
 
