@@ -22,7 +22,7 @@ import com.google.android.ump.UserMessagingPlatform
 /** Consent (UMP), a rewarded "continue" ad and an interstitial every few levels. Main thread only. */
 class AdsManager(
     private val activity: Activity,
-    private val onEvent: (String) -> Unit
+    private val onEvent: (String, String) -> Unit
 ) {
     private val tag = "KanchayAds"
     private val handler = Handler(Looper.getMainLooper())
@@ -50,6 +50,7 @@ class AdsManager(
             },
             { error ->
                 Log.w(tag, "Consent update failed: ${error.message}")
+                onEvent("note", "Consent: ${error.message}")
                 initIfAllowed()
             }
         )
@@ -86,14 +87,14 @@ class AdsManager(
                     rewardedLoading = false
                     rewardedRetries = 0
                     rewarded = ad
-                    onEvent("ready")
+                    onEvent("ready", "")
                 }
 
                 override fun onAdFailedToLoad(error: LoadAdError) {
                     rewardedLoading = false
                     rewarded = null
                     Log.w(tag, "Rewarded failed: ${error.message}")
-                    onEvent("loadFailed")
+                    onEvent("loadFailed", "Error ${error.code}: ${error.message}")
                     if (rewardedRetries < 3) {
                         rewardedRetries++
                         handler.postDelayed({ loadRewarded() }, 5000L * rewardedRetries)
@@ -106,7 +107,7 @@ class AdsManager(
     fun showRewarded() {
         val ad = rewarded
         if (ad == null) {
-            onEvent("showFailed")
+            onEvent("showFailed", "Ad not ready")
             loadRewarded()
             return
         }
@@ -115,19 +116,19 @@ class AdsManager(
             override fun onAdDismissedFullScreenContent() {
                 rewarded = null
                 lastFullScreenAt = SystemClock.elapsedRealtime()
-                onEvent(if (earned) "closed" else "dismissed")
+                onEvent(if (earned) "closed" else "dismissed", "")
                 loadRewarded()
             }
 
             override fun onAdFailedToShowFullScreenContent(error: AdError) {
                 rewarded = null
-                onEvent("showFailed")
+                onEvent("showFailed", "Ad could not be shown: ${error.message}")
                 loadRewarded()
             }
         }
         ad.show(activity) {
             earned = true
-            onEvent("rewarded")
+            onEvent("rewarded", "")
         }
     }
 
@@ -148,6 +149,7 @@ class AdsManager(
                     interstitialLoading = false
                     interstitial = null
                     Log.w(tag, "Interstitial failed: ${error.message}")
+                    onEvent("note", "Interstitial error ${error.code}: ${error.message}")
                 }
             }
         )
